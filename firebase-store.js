@@ -161,7 +161,8 @@ function applyPatch(remote, op, checkConflict) {
   const result = copy(remote);
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
     if (canonical(before[key]) === canonical(after[key])) continue;
-    if (checkConflict && canonical(remote[key]) !== canonical(before[key]) && canonical(remote[key]) !== canonical(after[key])) conflict();
+    // closedAt is synchronization metadata; refreshing it must not create a business-data conflict.
+    if (checkConflict && !(op.collection === 'dailyClosings' && key === 'closedAt') && canonical(remote[key]) !== canonical(before[key]) && canonical(remote[key]) !== canonical(after[key])) conflict();
     if (Object.prototype.hasOwnProperty.call(after, key)) result[key] = copy(after[key]); else delete result[key];
   }
   return result;
