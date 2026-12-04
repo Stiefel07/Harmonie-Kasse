@@ -1,5 +1,5 @@
 // Cache application code only. Financial records and authentication responses are never cached here.
-const CACHE = 'harmonie-offline-app-v2';
+const CACHE = 'harmonie-offline-app-v3';
 const scopeURL = new URL(self.registration.scope);
 function allowed(url) {
   return (url.origin === scopeURL.origin && [scopeURL.pathname, new URL('index.html', scopeURL).pathname, new URL('firebase-store.js', scopeURL).pathname].includes(url.pathname)) ||
