@@ -144,7 +144,9 @@ html.dark-mode,html.dark-mode body{background:#151c19!important;color:var(--ink)
  function setMode(dark){
   document.documentElement.classList.toggle('dark-mode',dark);
   try{localStorage.setItem(key,dark?'dark':'light')}catch(e){}
-  const labels=lang==='th'?['โหมดมืด','โหมดสว่าง']:lang==='en'?['Dark mode','Light mode']:['Dark Mode','Hellmodus'];
+  const languageSelect=document.querySelector('#appView:not(.hidden) [data-language], #loginView:not(.hidden) [data-language]');
+  const currentLanguage=languageSelect?.value||'de';
+  const labels=currentLanguage==='th'?['โหมดมืด','โหมดสว่าง']:currentLanguage==='en'?['Dark mode','Light mode']:['Dark Mode','Hellmodus'];
   document.querySelectorAll('[data-theme-toggle]').forEach(button=>{
    button.textContent=dark?'☀️':'🌙';
    button.setAttribute('aria-label',dark?labels[1]:labels[0]);
