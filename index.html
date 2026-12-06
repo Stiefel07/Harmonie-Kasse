@@ -163,6 +163,14 @@ html.dark-mode,html.dark-mode body{background:#151c19!important;color:var(--ink)
 .dark-mode .peak-view .weekday-label{background:#39463f!important;color:#e7eee9!important}
 .dark-mode #dailyCloseForm>.close-cash-count input,.dark-mode #dailyCloseForm>.close-scan-count input{background:#29352f!important;color:#eef4f0!important;border-color:#52645a!important;-webkit-text-fill-color:#eef4f0!important}
 .dark-mode .promptpay-qr{background:#fff!important}
+
+/* Details popup: readable dark header and prevent page scrolling behind dialogs */
+.dark-mode .expense-details-head{background:linear-gradient(120deg,#293b32,#26342e)!important;border-top-color:#e98d45!important;color:#eef4f0!important}
+.dark-mode .expense-details-head h2{color:#eef4f0!important}
+.dark-mode .expense-details-period{color:#b4c0b8!important}
+.dark-mode .expense-details-footer{border-top-color:#52645a!important}
+html:has(dialog[open]),body:has(dialog[open]){overflow:hidden!important;overscroll-behavior:none!important}
+dialog[open]{overscroll-behavior:contain;touch-action:pan-y}
 .theme-toggle{min-width:40px;padding:8px 10px!important;font-size:16px;line-height:20px}
 </style></head>
 <body>
