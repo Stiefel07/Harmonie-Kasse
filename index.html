@@ -197,7 +197,8 @@ html.dark-mode,html.dark-mode body{background:#151c19!important;color:var(--ink)
   if(button)setMode(!document.documentElement.classList.contains('dark-mode'));
  });
  window.refreshThemeToggle=setMode;
-})();</script>\n<script type="module">
+})();</script>
+<script type="module">
 import { OWNER_UID, firebaseAuth, observeAuth, signInOwner, signOutOwner, watchShopData, saveShopData, readShopData, deleteShopRecord, restoreShopData, stageShopData, mergePendingShopData, flushPendingShopData, getShopSyncStatus, hasPendingShopChanges, hasPendingShopRecord } from './firebase-store.js';
 /* Core arithmetic is pure so it can be checked independently. */
 function calcPrice(hourlyPrice,durationMinutes){return Math.round(hourlyPrice*durationMinutes/60*100)/100}
