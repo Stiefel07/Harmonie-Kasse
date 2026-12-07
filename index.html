@@ -381,8 +381,20 @@ async function downloadSyncDiagnosis(button){
  finally{button.disabled=false;button.textContent=label}
 }
 function queueCloudSync(){
- if(!cloudReady||localSaveBlocked)return;clearTimeout(syncRetryTimer);
- cloudSaveQueue=flushPendingShopData().then(async synced=>{if(synced&&cloudReady&&firebaseAuth.currentUser?.uid===OWNER_UID){const snapshot=await readShopData();applySharedData(snapshot);cloudInitialLoaded=true;if(hasPendingShopChanges())syncRetryTimer=setTimeout(queueCloudSync,0)}}).catch(error=>{console.error('Synchronisierung ausstehend',error);syncRetryTimer=setTimeout(queueCloudSync,15000)}).finally(updateSyncStatus);
+ if(!cloudReady||localSaveBlocked)return;clearTimeout(syncRetryTimer);syncRetryTimer=null;
+ cloudSaveQueue=flushPendingShopData().then(async synced=>{
+  if(synced&&cloudReady&&firebaseAuth.currentUser?.uid===OWNER_UID){
+   const snapshot=await readShopData();applySharedData(snapshot);cloudInitialLoaded=true;
+   if(hasPendingShopChanges())syncRetryTimer=setTimeout(queueCloudSync,0);
+  }else if(hasPendingShopChanges()&&cloudReady){
+   // A false result can mean that authentication is not ready yet. Keep the
+   // durable outbox and retry instead of leaving entries pending indefinitely.
+   syncRetryTimer=setTimeout(queueCloudSync,15000);
+  }
+ }).catch(error=>{
+  console.error('Synchronisierung ausstehend',error);
+  if(hasPendingShopChanges()&&cloudReady)syncRetryTimer=setTimeout(queueCloudSync,15000);
+ }).finally(updateSyncStatus);
 }
 
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
