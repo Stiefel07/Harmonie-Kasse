@@ -81,11 +81,14 @@ export async function deleteShopRecord(name, id) {
 }
 
 export async function readShopData() {
-  const values = await Promise.all(names.map(async name => {
+  // Avoid six simultaneous full-collection reads. Sequential reads reduce
+  // Firestore burst pressure during diagnostics and backup operations.
+  const result = {};
+  for (const name of names) {
     const snapshot = await getDocsFromServer(collection(db, name));
-    return [name, snapshot.docs.map(item => ({ ...item.data(), id: item.id }))];
-  }));
-  return Object.fromEntries(values);
+    result[name] = snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
+  }
+  return result;
 }
 
 
