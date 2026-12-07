@@ -348,7 +348,7 @@ function updateSyncStatus(){
  let message=state.error==='resource-exhausted'?text('Firebase ist ausgelastet – Synchronisierung wartet mit längeren Abständen.','Firebase is busy – sync is waiting with longer retry intervals.','Firebase ไม่พร้อมใช้งานชั่วคราว – กำลังรอก่อนลองซิงก์อีกครั้ง'):state.error==='local-storage'?text('Nicht gespeichert! Gerätespeicher voll – App nicht schließen.','Not saved! Device storage is full – keep the app open.','บันทึกไม่สำเร็จ! พื้นที่อุปกรณ์เต็ม กรุณาอย่าปิดแอป'):state.error==='sync-conflict'?text('Änderungskonflikt – Einträge bleiben lokal gesichert. Bitte Admin prüfen lassen.','Conflicting changes – entries remain saved locally. Ask the admin to review.','ข้อมูลมีการแก้ไขขัดแย้งกัน รายการยังเก็บไว้ในอุปกรณ์ กรุณาให้ผู้ดูแลตรวจสอบ'):state.offline?text('Offline – Einträge werden lokal gespeichert.','Offline – entries are saved on this device.','ออฟไลน์ – บันทึกรายการไว้ในอุปกรณ์นี้'):state.syncing?text('Übertragung läuft … App bitte geöffnet lassen.','Syncing … please keep the app open.','กำลังส่งข้อมูล … กรุณาเปิดแอปไว้ก่อนนะคะ'):state.pending?text('Lokal gespeichert – Übertragung steht noch aus.','Saved locally – waiting to sync.','บันทึกในอุปกรณ์แล้ว – ยังรอส่งข้อมูล'):cloudInitialLoaded?text('Alles synchronisiert','Everything is synced','ส่งข้อมูลครบแล้ว'):text('Verbindung wird geprüft …','Checking connection …','กำลังตรวจสอบการเชื่อมต่อ …');
  element.textContent=message+(state.pending?' ('+state.pending+')':'')+(offlineShellReady?' · '+text('Offline-Start bereit','Offline start ready','พร้อมเปิดใช้งานออฟไลน์'):'');element.dataset.state=state.error?'error':state.offline||state.pending?'pending':'ok';
  if(state.pending&&user?.role==='admin'){
-  const retry=document.createElement('button');retry.type='button';retry.className='btn secondary small';retry.style.cssText='display:inline-block;margin:10px 8px 0 0';retry.textContent=text('Jetzt erneut übertragen','Retry sync now','ลองส่งข้อมูลอีกครั้ง');retry.addEventListener('click',()=>{queueCloudSync();updateSyncStatus()});element.append(retry);
+  const retry=document.createElement('button');retry.type='button';retry.className='btn secondary small';retry.style.cssText='display:inline-block;margin:10px 8px 0 0';retry.textContent=text('Jetzt erneut übertragen','Retry sync now','ลองส่งข้อมูลอีกครั้ง');retry.addEventListener('click',()=>{queueCloudSync(true);updateSyncStatus()});element.append(retry);
   const diagnose=document.createElement('button');diagnose.type='button';diagnose.className='btn secondary small';diagnose.style.cssText='display:inline-block;margin-top:10px';diagnose.textContent=text('Diagnose herunterladen','Download diagnostics','ดาวน์โหลดข้อมูลตรวจสอบ');diagnose.addEventListener('click',()=>downloadSyncDiagnosis(diagnose));element.append(diagnose);
  }else if(state.error==='sync-conflict'&&user?.role==='admin'){
   const diagnose=document.createElement('button');diagnose.type='button';diagnose.className='btn secondary small';diagnose.style.cssText='display:block;margin-top:10px';diagnose.textContent=text('Diagnose herunterladen','Download diagnostics','ดาวน์โหลดข้อมูลตรวจสอบ');diagnose.addEventListener('click',()=>downloadSyncDiagnosis(diagnose));element.append(diagnose);
@@ -385,28 +385,33 @@ async function downloadSyncDiagnosis(button){
  }catch(error){console.error('Diagnose konnte nicht erstellt werden',error);showToast(lang==='de'?'Diagnose konnte nicht erstellt werden.':lang==='th'?'ไม่สามารถสร้างข้อมูลตรวจสอบได้':'Could not prepare diagnostics.');}
  finally{button.disabled=false;button.textContent=label}
 }
-function queueCloudSync(){
- if(!cloudReady||localSaveBlocked)return;clearTimeout(syncRetryTimer);syncRetryTimer=null;
+function queueCloudSync(force=false){
+ if(!cloudReady||localSaveBlocked)return;
+ // Do not let app focus, network events or repeated saves bypass a scheduled backoff.
+ if(syncRetryTimer){
+  if(!force)return;
+  clearTimeout(syncRetryTimer);syncRetryTimer=null;
+ }
  cloudSaveQueue=flushPendingShopData().then(async synced=>{
   if(synced&&cloudReady&&firebaseAuth.currentUser?.uid===OWNER_UID){
    syncRetryAttempt=0;
    // The live Firestore listeners receive committed document changes.
    // Avoid re-reading all six collections after every successful outbox flush.
    cloudInitialLoaded=true;
-   if(hasPendingShopChanges())syncRetryTimer=setTimeout(queueCloudSync,0);
+   if(hasPendingShopChanges()){
+    syncRetryTimer=setTimeout(()=>{syncRetryTimer=null;queueCloudSync()},1000);
+   }
   }else if(hasPendingShopChanges()&&cloudReady){
-   // Keep the durable outbox and retry when authentication becomes ready.
-   syncRetryTimer=setTimeout(queueCloudSync,15000);
+   const delay=Math.min(900000,60000*Math.pow(2,Math.min(syncRetryAttempt++,4)));
+   syncRetryTimer=setTimeout(()=>{syncRetryTimer=null;queueCloudSync()},delay);
   }
  }).catch(error=>{
   console.error('Synchronisierung ausstehend',error);
   if(hasPendingShopChanges()&&cloudReady){
-   // Firestore resource exhaustion is quota/back-pressure related. Back off
-   // progressively instead of hammering the same exhausted project every 15s.
-   const delay=error?.code==='resource-exhausted'
-    ? Math.min(300000,30000*Math.pow(2,Math.min(syncRetryAttempt++,4)))
-    : 15000;
-   syncRetryTimer=setTimeout(queueCloudSync,delay);
+   // On the free Spark plan, avoid frequent transaction retries that add more reads.
+   const baseDelay=error?.code==='resource-exhausted'?300000:60000;
+   const delay=Math.min(1800000,baseDelay*Math.pow(2,Math.min(syncRetryAttempt++,4)));
+   syncRetryTimer=setTimeout(()=>{syncRetryTimer=null;queueCloudSync()},delay);
   }
  }).finally(updateSyncStatus);
 }
