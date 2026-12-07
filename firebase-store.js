@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import {
-  collection, deleteDoc, doc, getDocs, getFirestore, onSnapshot, writeBatch, runTransaction, getDocsFromServer
+  collection, deleteDoc, doc, getDocs, getFirestore, initializeFirestore, onSnapshot, writeBatch, runTransaction, getDocsFromServer, persistentLocalCache, persistentMultipleTabManager
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -16,7 +16,21 @@ const firebaseConfig = {
 export const OWNER_UID = 'cJsuY9YJJLP7PLabwe2niJvPgGv2';
 const app = initializeApp(firebaseConfig);
 export const firebaseAuth = getAuth(app);
-const db = getFirestore(app);
+let db;
+try {
+  // Keep Firestore's local document cache between app sessions. This helps
+  // avoid a full server re-read after short browser/app disconnections.
+  db = initializeFirestore(app, {
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager()
+    })
+  });
+} catch (error) {
+  // Fall back to the default Firestore cache if IndexedDB persistence is
+  // unavailable on this browser/device.
+  console.warn('Firestore persistent cache unavailable; using default cache.', error);
+  db = getFirestore(app);
+}
 const names = ['services', 'staff', 'receipts', 'expenses', 'auditLogs', 'dailyClosings'];
 
 export const observeAuth = callback => onAuthStateChanged(firebaseAuth, callback);
