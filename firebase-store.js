@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import {
   collection, deleteDoc, doc, getDocs, getFirestore, initializeFirestore, onSnapshot, writeBatch, runTransaction, getDocsFromServer, persistentLocalCache, persistentMultipleTabManager
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
@@ -35,6 +35,7 @@ const names = ['services', 'staff', 'receipts', 'expenses', 'auditLogs', 'dailyC
 
 export const observeAuth = callback => onAuthStateChanged(firebaseAuth, callback);
 export const signInOwner = (email, password) => signInWithEmailAndPassword(firebaseAuth, email, password);
+export const resetOwnerPassword = email => sendPasswordResetEmail(firebaseAuth, email);
 export const signOutOwner = () => signOut(firebaseAuth);
 
 function cloneData(data) {
