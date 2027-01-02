@@ -35,7 +35,19 @@ try {
 }
 const names = ['services', 'staff', 'receipts', 'expenses', 'auditLogs', 'dailyClosings'];
 
-export const observeAuth = callback => onAuthStateChanged(firebaseAuth, callback);
+export const observeAuth = callback => {
+  let unsubscribe = () => {};
+  let cancelled = false;
+  // Do not expose the Firebase login form until Firebase has restored its
+  // persisted browser session and completed the initial auth-state check.
+  firebaseAuth.authStateReady().then(() => {
+    if (!cancelled) unsubscribe = onAuthStateChanged(firebaseAuth, callback);
+  }).catch(error => {
+    console.error('Firebase authentication initialization failed.', error);
+    if (!cancelled) callback(null);
+  });
+  return () => { cancelled = true; unsubscribe(); };
+};
 export const signInOwner = (email, password) => signInWithEmailAndPassword(firebaseAuth, email, password);
 export const signOutOwner = () => signOut(firebaseAuth);
 
