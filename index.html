@@ -253,7 +253,7 @@ dialog[open]{overscroll-behavior:contain;touch-action:pan-y}
  window.refreshThemeToggle=setMode;
 })();</script>
 <script type="module">
-import { OWNER_UID, firebaseAuth, observeAuth, signInOwner, signOutOwner, watchShopData, saveShopData, readShopData, deleteShopRecord, restoreShopData, stageShopData, mergePendingShopData, flushPendingShopData, getShopSyncStatus, hasPendingShopChanges, hasPendingShopRecord } from './firebase-store.js';
+import { OWNER_UID, isAuthorizedAdmin, firebaseAuth, observeAuth, signInOwner, signOutOwner, watchShopData, saveShopData, readShopData, deleteShopRecord, restoreShopData, stageShopData, mergePendingShopData, flushPendingShopData, getShopSyncStatus, hasPendingShopChanges, hasPendingShopRecord } from './firebase-store.js';
 /* Core arithmetic is pure so it can be checked independently. */
 function calcPrice(hourlyPrice,durationMinutes){return Math.round(hourlyPrice*durationMinutes/60*100)/100}
 function calcSplit(price,employeePercent){const employee=Math.round(price*employeePercent)/100;return{employee, business:Math.round((price-employee)*100)/100}}
@@ -408,7 +408,7 @@ function queueCloudSync(force=false){
   clearTimeout(syncRetryTimer);syncRetryTimer=null;
  }
  cloudSaveQueue=flushPendingShopData().then(async synced=>{
-  if(synced&&cloudReady&&firebaseAuth.currentUser?.uid===OWNER_UID){
+  if(synced&&cloudReady&&isAuthorizedAdmin(firebaseAuth.currentUser?.uid)){
    syncRetryAttempt=0;
    // The live Firestore listeners receive committed document changes.
    // Avoid re-reading all six collections after every successful outbox flush.
@@ -482,7 +482,7 @@ localAccessButton.addEventListener('click',async()=>{
  localOnlyMode=true;cloudReady=true;cloudInitialLoaded=true;showCloudLogin(true);$('#firebaseError').textContent='';updateSyncStatus();await restoreRememberedLogin();
 });
 $('#firebaseConnectForm').addEventListener('submit',async event=>{event.preventDefault();const button=event.currentTarget.querySelector('button[type="submit"]');button.disabled=true;$('#firebaseError').textContent='';try{await signInOwner($('#firebaseEmail').value.trim(),$('#firebasePassword').value);$('#firebasePassword').value=''}catch(error){$('#firebaseError').textContent=error.code==='auth/invalid-credential'?'E-Mail oder Passwort stimmen nicht.':'Firebase-Anmeldung fehlgeschlagen. Bitte prüfe E-Mail, Passwort und Internetverbindung.';localize($('#loginView'))}finally{button.disabled=false}});
-observeAuth(async authUser=>{if(!authUser){if(localOnlyMode)return;cloudReady=false;cloudInitialLoaded=false;if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}showCloudLogin(false);setSession(null);return}if(authUser.uid!==OWNER_UID){await signOutOwner();$('#firebaseError').textContent='Dieses Firebase-Konto ist nicht als Kassen-Administrator freigeschaltet.';localize($('#loginView'));return}$('#firebaseError').textContent='';await startSharedData()});
+observeAuth(async authUser=>{if(!authUser){if(localOnlyMode)return;cloudReady=false;cloudInitialLoaded=false;if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}showCloudLogin(false);setSession(null);return}if(!isAuthorizedAdmin(authUser.uid)){await signOutOwner();$('#firebaseError').textContent='Dieses Firebase-Konto ist nicht als Kassen-Administrator freigeschaltet.';localize($('#loginView'));return}$('#firebaseError').textContent='';await startSharedData()});
 function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),values=Object.fromEntries(parts.filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));return values.year+'-'+values.month+'-'+values.day}
 function appDateLocale(){return lang==='th'?'th-TH':lang==='en'?'en-GB':'de-DE'}
 function formatAppDate(date,options){return new Intl.DateTimeFormat(appDateLocale(),{calendar:lang==='th'?'buddhist':'gregory',timeZone:'Asia/Bangkok',hourCycle:'h23',...options}).format(date)}

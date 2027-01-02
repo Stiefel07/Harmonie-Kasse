@@ -14,6 +14,8 @@ const firebaseConfig = {
 };
 
 export const OWNER_UID = 'cJsuY9YJJLP7PLabwe2niJvPgGv2';
+export const ADMIN_UIDS = Object.freeze([OWNER_UID, 'a2a2xZefICSqutHUp3zTrm9LvbA3']);
+export const isAuthorizedAdmin = uid => ADMIN_UIDS.includes(uid);
 const app = initializeApp(firebaseConfig);
 export const firebaseAuth = getAuth(app);
 let db;
@@ -208,7 +210,7 @@ export function mergePendingShopData(snapshot) {
 }
 export function flushPendingShopData() {
   if (syncing) return syncing;
-  if (navigator.onLine === false || firebaseAuth.currentUser?.uid !== OWNER_UID) return Promise.resolve(false);
+  if (navigator.onLine === false || !isAuthorizedAdmin(firebaseAuth.currentUser?.uid)) return Promise.resolve(false);
   syncing = (async () => {
     syncError = null;
     // Replay a complete queued history together, including already acknowledged
