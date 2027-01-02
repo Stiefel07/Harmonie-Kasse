@@ -252,6 +252,20 @@ dialog[open]{overscroll-behavior:contain;touch-action:pan-y}
   if(button)setMode(!document.documentElement.classList.contains('dark-mode'));
  });
  window.refreshThemeToggle=setMode;
+})();
+(function(){
+ // Show the local cashier shell immediately while the app module and Firebase load.
+ // The module still performs the full credential-fingerprint check before granting a session.
+ try{
+  const cache=JSON.parse(localStorage.getItem('sabaidee-pos-v1')||'null');
+  const login=JSON.parse(localStorage.getItem('harmonie-remember-login-v1')||'null');
+  const staff=Array.isArray(cache?.staff)?cache.staff.find(item=>item.id===login?.staffId&&item.active===true):null;
+  const valid=!!(staff?.passwordHash&&staff?.passwordSalt&&Number.isFinite(login?.expiresAt)&&login.expiresAt>Date.now()&&login.expiresAt<=Date.now()+30*24*60*60*1000&&typeof login.fingerprint==='string');
+  if(valid){
+   const app=document.getElementById('appView'),loginView=document.getElementById('loginView'),main=document.getElementById('main');
+   if(app&&loginView&&main){app.classList.remove('hidden');loginView.classList.add('hidden');main.innerHTML='<div class="card" role="status" aria-live="polite">Kasse wird lokal geöffnet …</div>';}
+  }
+ }catch(error){}
 })();</script>
 <script type="module">
 import { OWNER_UID, isAuthorizedAdmin, firebaseAuth, observeAuth, signInOwner, signOutOwner, watchShopData, saveShopData, readShopData, deleteShopRecord, restoreShopData, stageShopData, mergePendingShopData, flushPendingShopData, getShopSyncStatus, hasPendingShopChanges, hasPendingShopRecord } from './firebase-store.js';
