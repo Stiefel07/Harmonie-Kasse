@@ -137,8 +137,30 @@ function announceSync() { window.dispatchEvent(new Event('harmonie-sync-status')
 function persistGroup(ops) {
   if (!ops.length) return;
   const createdAt = Math.max(Date.now(), lastOutboxTime + 1, ...pendingGroups().map(group => group.createdAt + 1)); lastOutboxTime = createdAt; const key = OUTBOX_PREFIX + createdAt + ':' + crypto.randomUUID();
-  try { localStorage.setItem(key, JSON.stringify({ owner: OWNER_UID, createdAt, ops })); syncError = null; }
-  catch (error) { syncError = 'local-storage'; announceSync(); throw error; }
+  const payload = JSON.stringify({ owner: OWNER_UID, createdAt, ops });
+  try {
+    localStorage.setItem(key, payload);
+    syncError = null;
+  } catch (error) {
+    // The full app snapshot is only a convenience cache. When Firebase is
+    // reachable and this is the owner session, preserve every outbox entry
+    // and reclaim space by dropping that rebuildable snapshot, then retry.
+    if (navigator.onLine !== false && firebaseAuth.currentUser?.uid === OWNER_UID) {
+      try {
+        localStorage.removeItem('sabaidee-pos-v1');
+        localStorage.setItem(key, payload);
+        syncError = null;
+      } catch (retryError) {
+        syncError = 'local-storage';
+        announceSync();
+        throw retryError;
+      }
+    } else {
+      syncError = 'local-storage';
+      announceSync();
+      throw error;
+    }
+  }
   announceSync();
 }
 export function stageShopData(next, previous) {
