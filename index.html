@@ -461,8 +461,13 @@ async function startSharedData(){
  if(cloudUnsubscribe)cloudUnsubscribe();cloudInitialLoaded=false;
  // Firebase authentication succeeded. Keep the staff login hidden until the first cloud snapshot arrives.
  cloudReady=!!localStorage.getItem(STORAGE_KEY);
- if(!cloudReady){showCloudLogin(false);$('#firebaseError').style.color='var(--green2)';$('#firebaseError').textContent='Firebase verbunden. Kassendaten werden geladen …';}
- else{showCloudLogin(true);$('#firebaseError').textContent='';}
+ if(!cloudReady){
+  // Firebase is already authenticated here. Never show the owner credential form
+  // while the first cloud snapshot is loading; it is not needed for this session.
+  $('#loginView').classList.add('hidden');
+  $('#firebaseError').style.color='var(--green2)';
+  $('#firebaseError').textContent='Firebase verbunden. Kassendaten werden geladen …';
+ }else{showCloudLogin(true);$('#firebaseError').textContent='';}
  updateSyncStatus();
  if(cloudReady)await restoreRememberedLogin();
  cloudUnsubscribe=await watchShopData(async (snapshot,metadata)=>{
@@ -476,7 +481,7 @@ async function startSharedData(){
 localize($('#loginView'));updateSyncStatus();await restoreRememberedLogin();
    if(hasPendingShopChanges())queueCloudSync();
   }catch(error){console.error('Lokale Änderungen bleiben erhalten.',error);$('#firebaseError').style.color='var(--red)';$('#firebaseError').textContent='Firebase ist angemeldet, aber die Kassendaten konnten nicht verarbeitet werden ('+(error.code||error.message||'unbekannter Fehler')+').';updateSyncStatus()}
- },error=>{console.error('Firebase-Verbindung fehlgeschlagen',error);$('#firebaseError').style.color='var(--red)';$('#firebaseError').textContent='Firebase-Anmeldung erfolgreich, aber Firestore konnte die Kassendaten nicht laden ('+(error.code||error.message||'unbekannter Fehler')+').';showCloudLogin(false);updateSyncStatus()});
+ },error=>{console.error('Firebase-Verbindung fehlgeschlagen',error);$('#firebaseError').style.color='var(--red)';$('#firebaseError').textContent='Firebase ist angemeldet, aber Firestore konnte die Kassendaten nicht laden ('+(error.code||error.message||'unbekannter Fehler')+').';$('#loginView').classList.add('hidden');updateSyncStatus()});
  if(cloudReady&&hasPendingShopChanges())queueCloudSync();
 }
 const localAccessButton=$('#openLocalDataBtn');
