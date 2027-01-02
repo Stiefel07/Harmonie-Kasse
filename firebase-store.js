@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import {
   collection, deleteDoc, doc, getDocs, getFirestore, initializeFirestore, onSnapshot, writeBatch, runTransaction, getDocsFromServer, persistentLocalCache, persistentMultipleTabManager
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
@@ -35,7 +35,6 @@ const names = ['services', 'staff', 'receipts', 'expenses', 'auditLogs', 'dailyC
 
 export const observeAuth = callback => onAuthStateChanged(firebaseAuth, callback);
 export const signInOwner = (email, password) => signInWithEmailAndPassword(firebaseAuth, email, password);
-export const resetOwnerPassword = email => sendPasswordResetEmail(firebaseAuth, email);
 export const signOutOwner = () => signOut(firebaseAuth);
 
 function cloneData(data) {
@@ -138,30 +137,8 @@ function announceSync() { window.dispatchEvent(new Event('harmonie-sync-status')
 function persistGroup(ops) {
   if (!ops.length) return;
   const createdAt = Math.max(Date.now(), lastOutboxTime + 1, ...pendingGroups().map(group => group.createdAt + 1)); lastOutboxTime = createdAt; const key = OUTBOX_PREFIX + createdAt + ':' + crypto.randomUUID();
-  const payload = JSON.stringify({ owner: OWNER_UID, createdAt, ops });
-  try {
-    localStorage.setItem(key, payload);
-    syncError = null;
-  } catch (error) {
-    // The full app snapshot is only a convenience cache. When Firebase is
-    // reachable and this is the owner session, preserve every outbox entry
-    // and reclaim space by dropping that rebuildable snapshot, then retry.
-    if (navigator.onLine !== false && firebaseAuth.currentUser?.uid === OWNER_UID) {
-      try {
-        localStorage.removeItem('sabaidee-pos-v1');
-        localStorage.setItem(key, payload);
-        syncError = null;
-      } catch (retryError) {
-        syncError = 'local-storage';
-        announceSync();
-        throw retryError;
-      }
-    } else {
-      syncError = 'local-storage';
-      announceSync();
-      throw error;
-    }
-  }
+  try { localStorage.setItem(key, JSON.stringify({ owner: OWNER_UID, createdAt, ops })); syncError = null; }
+  catch (error) { syncError = 'local-storage'; announceSync(); throw error; }
   announceSync();
 }
 export function stageShopData(next, previous) {
