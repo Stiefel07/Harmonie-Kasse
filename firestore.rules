@@ -6,7 +6,7 @@ service cloud.firestore {
     // Staff names are records in the cashier app, not Firebase user accounts.
     function isOwner() {
       return request.auth != null
-        && request.auth.uid == 'cJsuY9YJJLP7PLabwe2niJvPgGv2';
+        && request.auth.uid in ['cJsuY9YJJLP7PLabwe2niJvPgGv2', 'a2a2xZefICSqutHUp3zTrm9LvbA3'];
     }
 
     match /{document=**} {
