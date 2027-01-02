@@ -459,17 +459,26 @@ function showCloudLogin(connected){$('#loginView').classList.remove('hidden');$(
 function applySharedData(snapshot){if(localSaveBlocked){updateSyncStatus();return}cloudBaseline=structuredClone(snapshot);snapshot=mergePendingShopData(snapshot);for(const id of [...pendingBackfillReceiptIds]){const localReceipt=data.receipts.find(r=>r.id===id);if(!localReceipt){pendingBackfillReceiptIds.delete(id);continue}if(snapshot.receipts.some(r=>r.id===id))pendingBackfillReceiptIds.delete(id);else snapshot.receipts.push(structuredClone(localReceipt))}const nextData={services:snapshot.services.length?snapshot.services:structuredClone(seed.services),staff:snapshot.staff.length?snapshot.staff:structuredClone(seed.staff),receipts:snapshot.receipts,expenses:snapshot.expenses,auditLogs:snapshot.auditLogs||[],dailyClosings:snapshot.dailyClosings||[]};const dataChanged=JSON.stringify(nextData)!==JSON.stringify(data);data=nextData;lastLocalSnapshot=structuredClone(data);try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data));localSaveBlocked=false}catch(error){localSaveBlocked=true;console.error('Lokaler Kassendaten-Cache konnte nicht gespeichert werden.',error);$('#firebaseError').style.color='var(--red)';$('#firebaseError').textContent='Firebase-Daten wurden geladen, aber Safari kann sie nicht lokal sichern ('+(error.name||'Speicherfehler')+'). Bitte noch keine Buchungen durchführen. Gerätespeicher oder Website-Daten müssen geprüft werden.';updateSyncStatus()}if(user){const current=data.staff.find(s=>s.id===user.id&&s.active!==false);if(!current){clearRememberedLogin();setSession(null);showToast('Dein Zugang wurde entfernt oder deaktiviert. Du wurdest abgemeldet.');return}if(rememberedLoginUntil&&rememberedCredential!==credentialStamp(current)){clearRememberedLogin();setSession(null);return}user=current;if(dataChanged)render()}}
 async function startSharedData(){
  if(cloudUnsubscribe)cloudUnsubscribe();cloudInitialLoaded=false;
- // Firebase authentication succeeded. Keep the staff login hidden until the first cloud snapshot arrives.
+ // Use the local cache immediately when it exists. Firebase refreshes it in the
+ // background; the remembered staff session is restored from this same cache.
  cloudReady=!!localStorage.getItem(STORAGE_KEY);
+ const hasRememberedStaffLogin=!!localStorage.getItem(REMEMBER_LOGIN_KEY);
  if(!cloudReady){
-  // Firebase is already authenticated here. Never show the owner credential form
-  // while the first cloud snapshot is loading; it is not needed for this session.
+  // No local register data exists yet. Keep the owner form hidden while the
+  // already-authenticated Firebase account loads the first cloud snapshot.
   $('#loginView').classList.add('hidden');
   $('#firebaseError').style.color='var(--green2)';
   $('#firebaseError').textContent='Firebase verbunden. Kassendaten werden geladen …';
- }else{showCloudLogin(true);$('#firebaseError').textContent='';}
+ }else if(!hasRememberedStaffLogin){
+  showCloudLogin(true);
+  $('#firebaseError').textContent='';
+ }
  updateSyncStatus();
  if(cloudReady)await restoreRememberedLogin();
+ if(cloudReady&&hasRememberedStaffLogin&&!user){
+  // A stale or invalid remember token must fall back to the normal staff login.
+  showCloudLogin(true);
+ }
  cloudUnsubscribe=await watchShopData(async (snapshot,metadata)=>{
   if(metadata?.fromCache||metadata?.hasPendingWrites)return;
   try{
